@@ -48,8 +48,9 @@ def diagonal_sums(body: MatrixRequest) -> DiagonalSums:
     try:
         main = sum(matrix[i][i] for i in range(size))
         secondary = sum(matrix[i][size - 1 - i] for i in range(size))
-        center = matrix[size // 2][size // 2] if size % 2 else 0
-        total = main + secondary - center
+        total = main + sum(
+            matrix[i][size - 1 - i] for i in range(size) if 2 * i != size - 1
+        )
         sums = (main, secondary, total)
         if any(
             isinstance(value, float) and not math.isfinite(value) for value in sums

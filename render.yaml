@@ -1,0 +1,25 @@
+services:
+  - type: web
+    runtime: python
+    name: trpo-gubar-podcast-catalog
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r lab4-podcast-catalog/requirements.txt
+    startCommand: python -m deploy.init_db && python -m uvicorn deploy.app:app --host 0.0.0.0 --port "$PORT"
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.0"
+      - key: DEMO_PASSWORD
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: trpo-gubar-podcasts-db
+          property: connectionString
+
+databases:
+  - name: trpo-gubar-podcasts-db
+    databaseName: podcast_catalog
+    plan: free
+    region: frankfurt
+    ipAllowList: []

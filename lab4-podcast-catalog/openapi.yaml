@@ -1,0 +1,2945 @@
+openapi: 3.1.0
+info:
+  title: Каталог подкастов
+  description: Сервер лабораторной работы № 4 по ТЗ «20-1».
+  version: 1.0.0
+paths:
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Учётные записи
+      summary: Регистрация
+      description: Гость создаёт учётную запись с ролью «Пользователь». Письмо никуда
+        не уходит. После успеха клиент показывает, что без подтверждения email войти
+        нельзя. Оператора и администратора так создать нельзя.
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccount'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Registered_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустое тело, неверный email или слабый
+            пароль
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `ALREADY_AUTHENTICATED` — В заголовке передана уже вошедшая
+            учётка
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '- `EMAIL_ALREADY_EXISTS` — Такой email уже зарегистрирован
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID вошедшей учётной записи. В гостевой операции передача UUID
+          активной сессии запрещена.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/auth/confirm-email:
+    post:
+      tags:
+      - Учётные записи
+      summary: Подтверждение email
+      description: Гость ещё раз присылает тот же email, что указал при регистрации.
+        Если учётка с этим адресом есть, сервер ставит email_confirmed = true.
+      operationId: confirm_api_v1_auth_confirm_email_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Confirmed_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Email пустой или неверного формата
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `ALREADY_AUTHENTICATED` — В заголовке передана уже вошедшая
+            учётка
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `ACCOUNT_NOT_FOUND` — Учётной записи с таким email нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '- `EMAIL_ALREADY_CONFIRMED` — Email уже был подтверждён
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID вошедшей учётной записи. В гостевой операции передача UUID
+          активной сессии запрещена.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Учётные записи
+      summary: Авторизация
+      description: Гость входит по email и паролю. Сервер включает флаг is_logged_in
+        и возвращает данные учётки. Неподтверждённый email и заблокированная учётная
+        запись внутрь не пускают.
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Identity_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Нет email или пароля
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `INVALID_CREDENTIALS` — Пара email и пароль не подошла
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `EMAIL_NOT_CONFIRMED` — Email ещё не подтверждён
+
+            - `ACCOUNT_BLOCKED` — Учётная запись заблокирована
+
+            - `ALREADY_AUTHENTICATED` — Заголовок уже содержит вошедшую учётку
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID вошедшей учётной записи. В гостевой операции передача UUID
+          активной сессии запрещена.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/auth/password-reset:
+    post:
+      tags:
+      - Учётные записи
+      summary: Восстановление пароля
+      description: 'Один запрос: email и новый пароль. Отдельной сессии, кода и письма
+        нет. Пароль меняется, только если учётка есть и email уже подтверждён. Флаг
+        is_logged_in снимается.'
+      operationId: reset_api_v1_auth_password_reset_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPassword'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Changed_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Слабый новый пароль или пустые поля
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `EMAIL_NOT_CONFIRMED` — Email учётки не подтверждён
+
+            - `ALREADY_AUTHENTICATED` — Заголовок уже содержит вошедшую учётку
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `ACCOUNT_NOT_FOUND` — Учётной записи нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID вошедшей учётной записи. В гостевой операции передача UUID
+          активной сессии запрещена.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Учётные записи
+      summary: Выход из учётной записи
+      description: Снимает флаг is_logged_in у учётки из заголовка X-User-Id. Тело
+        запроса пустое. Если флаг уже снят или заголовка нет, это ошибка.
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Logout_'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/account:
+    get:
+      tags:
+      - Учётные записи
+      summary: Данные своей учётной записи
+      description: Возвращает профиль учётки из заголовка X-User-Id, если у неё включён
+        is_logged_in. Пароль и хэш не отдаются.
+      operationId: profile_api_v1_account_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Profile_'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/users:
+    get:
+      tags:
+      - Учётные записи
+      summary: Список Пользователей
+      description: Возвращает учётные записи с ролью USER, отсортированные по ФИО.
+      operationId: users_api_v1_users_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_Account__'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/users/{accountId}:
+    patch:
+      tags:
+      - Учётные записи
+      summary: Редактирование Пользователя (+ блокировка)
+      description: Изменяет ФИО и состояние блокировки учётной записи с ролью USER.
+        При блокировке сервер снимает флаг is_logged_in, поэтому пользователь сразу
+        теряет доступ.
+      operationId: edit_user_api_v1_users__accountId__patch
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор учётной записи
+          title: Accountid
+        description: Идентификатор учётной записи
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Account_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустое тело или неверный формат поля
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `ACCOUNT_NOT_FOUND` — Учётки с таким id и ролью USER нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/operators:
+    get:
+      tags:
+      - Учётные записи
+      summary: Список Операторов
+      description: Возвращает учётные записи с ролью OPERATOR, отсортированные по
+        ФИО.
+      operationId: operators_api_v1_operators_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_Account__'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+      - Учётные записи
+      summary: Создание Оператора
+      description: Создаёт учётную запись с ролью OPERATOR. Email такой учётки сразу
+        считается подтверждённым.
+      operationId: new_operator_api_v1_operators_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccount'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Account_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустые поля, неверный email или слабый
+            пароль
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '- `EMAIL_ALREADY_EXISTS` — Такой email уже зарегистрирован
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/operators/{accountId}:
+    get:
+      tags:
+      - Учётные записи
+      summary: Один Оператор
+      description: Возвращает учётную запись оператора. Если такой учётки нет или
+        у неё другая роль, возвращается пустой объект.
+      operationId: operator_api_v1_operators__accountId__get
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор учётной записи
+          title: Accountid
+        description: Идентификатор учётной записи
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Union_Account__Empty__'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Учётные записи
+      summary: Редактирование Оператора (+ блокировка)
+      description: Изменяет только переданные поля оператора. При блокировке или смене
+        пароля сервер снимает флаг is_logged_in.
+      operationId: edit_operator_api_v1_operators__accountId__patch
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор учётной записи
+          title: Accountid
+        description: Идентификатор учётной записи
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Account_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустое тело или неверный формат поля
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `ACCOUNT_NOT_FOUND` — Учётки с таким id и ролью OPERATOR
+            нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/podcasts:
+    get:
+      tags:
+      - Каталог
+      summary: Список подкастов (поиск и фильтрация)
+      description: Возвращает подкасты каталога, новые сверху (по created_at). Гость
+        и Пользователь не видят подкасты со статусом HIDDEN, Оператор и Администратор
+        видят все. Заголовок X-User-Id необязателен.
+      operationId: podcasts_api_v1_podcasts_get
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          description: Часть названия без учёта регистра
+          default: ''
+          title: Search
+        description: Часть названия без учёта регистра
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Точное название категории без учёта регистра
+          title: Category
+        description: Точное название категории без учёта регистра
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_Podcast__'
+        '400':
+          description: '- `VALIDATION_ERROR` — Параметр search длиннее 200 символов
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Заголовок передан, но учётки нет или вход
+            не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Каталог
+      summary: Создание подкаста
+      description: Добавляет новый подкаст в каталог. Поле episodesCount у нового
+        подкаста равно 0.
+      operationId: add_podcast_api_v1_podcasts_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Podcast_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустые обязательные поля, превышена
+            длина или неизвестный статус
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+  /api/v1/podcasts/{podcastId}:
+    get:
+      tags:
+      - Каталог
+      summary: Один подкаст
+      description: Возвращает карточку подкаста. Если подкаста нет (или он скрыт,
+        а запрос от Гостя или Пользователя), возвращается пустой объект. Заголовок
+        X-User-Id необязателен; при его наличии заполняется поле subscribed.
+      operationId: podcast_api_v1_podcasts__podcastId__get
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Union_PodcastDetail__Empty__'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Заголовок передан, но учётки нет или вход
+            не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Каталог
+      summary: Редактирование подкаста (+ изменение статуса)
+      description: Изменяет только переданные поля подкаста, в том числе статус. Должно
+        быть передано хотя бы одно поле.
+      operationId: change_podcast_api_v1_podcasts__podcastId__patch
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Podcast_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустое тело, неверный формат поля или
+            неизвестный статус
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `PODCAST_NOT_FOUND` — Подкаста с таким id нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Каталог
+      summary: Удаление подкаста
+      description: Удаляет подкаст. Вместе с ним каскадно удаляются его выпуски и
+        подписки на него.
+      operationId: remove_podcast_api_v1_podcasts__podcastId__delete
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Deleted_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `PODCAST_NOT_FOUND` — Подкаста с таким id нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/podcasts/{podcastId}/episodes:
+    get:
+      tags:
+      - Каталог
+      summary: Список выпусков подкаста
+      description: Возвращает выпуски подкаста, отсортированные по номеру по убыванию.
+        Гостю и Пользователю отдаются только опубликованные выпуски и только у нескрытых
+        подкастов. Если подкаста или выпусков нет — пустой массив. Заголовок X-User-Id
+        необязателен.
+      operationId: episodes_api_v1_podcasts__podcastId__episodes_get
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_Episode__'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Заголовок передан, но учётки нет или вход
+            не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Каталог
+      summary: Создание выпуска
+      description: Добавляет выпуск в подкаст. Если выпуск сразу создаётся со статусом
+        PUBLISHED, сервер заполняет publishedAt текущим временем.
+      operationId: add_episode_api_v1_podcasts__podcastId__episodes_post
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Episode_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустые обязательные поля, неверная
+            длительность, ссылка или статус
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `PODCAST_NOT_FOUND` — Подкаста с таким id нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '- `EPISODE_NUMBER_EXISTS` — В подкасте уже есть выпуск с таким
+            номером
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/episodes/{episodeId}:
+    get:
+      tags:
+      - Каталог
+      summary: Один выпуск
+      description: Возвращает выпуск. Если выпуска нет, а также если Гость или Пользователь
+        запрашивают черновик или выпуск скрытого подкаста, возвращается пустой объект.
+        Заголовок X-User-Id необязателен.
+      operationId: episode_api_v1_episodes__episodeId__get
+      parameters:
+      - name: episodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор выпуска
+          title: Episodeid
+        description: Идентификатор выпуска
+      - name: X-User-Id
+        in: header
+        required: false
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Union_Episode__Empty__'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Заголовок передан, но учётки нет или вход
+            не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Каталог
+      summary: Редактирование выпуска (+ изменение статуса)
+      description: Изменяет только переданные поля. При переводе в PUBLISHED сервер
+        ставит publishedAt = текущее время (если оно ещё не было заполнено), при возврате
+        в DRAFT обнуляет publishedAt.
+      operationId: change_episode_api_v1_episodes__episodeId__patch
+      parameters:
+      - name: episodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор выпуска
+          title: Episodeid
+        description: Идентификатор выпуска
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodePatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Episode_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Пустое тело или неверный формат поля
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `EPISODE_NOT_FOUND` — Выпуска с таким id нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '- `EPISODE_NUMBER_EXISTS` — Новый номер уже занят в этом подкасте
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Каталог
+      summary: Удаление выпуска
+      description: Удаляет выпуск подкаста.
+      operationId: remove_episode_api_v1_episodes__episodeId__delete
+      parameters:
+      - name: episodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор выпуска
+          title: Episodeid
+        description: Идентификатор выпуска
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Deleted_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: '- `FORBIDDEN` — Роли учётки недостаточно для операции
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `EPISODE_NOT_FOUND` — Выпуска с таким id нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/podcasts/{podcastId}/subscription:
+    post:
+      tags:
+      - Подписки
+      summary: Подписка на подкаст
+      description: Оформляет подписку учётки из заголовка X-User-Id на подкаст. На
+        скрытый подкаст подписаться нельзя. Тело запроса пустое.
+      operationId: subscribe_api_v1_podcasts__podcastId__subscription_post
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Subscribed_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `PODCAST_NOT_FOUND` — Подкаста нет или он скрыт
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '- `ALREADY_SUBSCRIBED` — Подписка на этот подкаст уже есть
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Подписки
+      summary: Отписка от подкаста
+      description: Удаляет подписку учётки из заголовка X-User-Id на подкаст. Тело
+        запроса пустое.
+      operationId: unsubscribe_api_v1_podcasts__podcastId__subscription_delete
+      parameters:
+      - name: podcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Идентификатор подкаста
+          title: Podcastid
+        description: Идентификатор подкаста
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Unsubscribed_'
+        '400':
+          description: '- `VALIDATION_ERROR` — Идентификатор в пути не является uuid
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '- `SUBSCRIPTION_NOT_FOUND` — Подписки на этот подкаст нет
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/feed:
+    get:
+      tags:
+      - Подписки
+      summary: Лента новых выпусков по подпискам
+      description: Возвращает опубликованные выпуски подкастов, на которые подписана
+        учётка, новые сверху. Алгоритм описан в п. 2.5.
+      operationId: feed_api_v1_feed_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Максимальное количество выпусков
+          default: 20
+          title: Limit
+        description: Максимальное количество выпусков
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Количество пропущенных выпусков
+          default: 0
+          title: Offset
+        description: Количество пропущенных выпусков
+      - name: X-User-Id
+        in: header
+        required: true
+        description: UUID учётной записи с активным входом. Для просмотра от гостя
+          заголовок опускается.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_FeedItem__'
+        '400':
+          description: '- `VALIDATION_ERROR` — limit или offset вне допустимых границ
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: '- `UNAUTHORIZED` — Нет заголовка, учётки нет или вход не выполнен
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '- `TOO_MANY_REQUESTS` — Превышен лимит запросов
+
+            '
+          headers:
+            Retry-After:
+              description: Секунды до снятия ограничения
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '- `SERVICE_UNAVAILABLE` — База данных временно недоступна
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Account:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор учётной записи
+        email:
+          type: string
+          title: Email
+          description: Адрес электронной почты
+        fullName:
+          type: string
+          title: Fullname
+          description: Полное имя
+        role:
+          type: string
+          enum:
+          - USER
+          - OPERATOR
+          - ADMIN
+          title: Role
+          description: Роль учётной записи
+        emailConfirmed:
+          type: boolean
+          title: Emailconfirmed
+          description: Признак подтверждения email
+        isBlocked:
+          type: boolean
+          title: Isblocked
+          description: Признак блокировки
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+          description: Дата создания в UTC
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - role
+      - emailConfirmed
+      - isBlocked
+      - createdAt
+      title: Account
+    Changed:
+      properties:
+        passwordChanged:
+          type: boolean
+          const: true
+          title: Passwordchanged
+          description: Пароль заменён
+      type: object
+      required:
+      - passwordChanged
+      title: Changed
+    Confirmed:
+      properties:
+        emailConfirmed:
+          type: boolean
+          const: true
+          title: Emailconfirmed
+          description: Email подтверждён
+      type: object
+      required:
+      - emailConfirmed
+      title: Confirmed
+    CreateAccount:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Адрес электронной почты
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+          description: 8–128 символов, минимум одна буква и одна цифра
+        fullName:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Fullname
+          description: Полное имя
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      - fullName
+      title: CreateAccount
+    Deleted:
+      properties:
+        deleted:
+          type: boolean
+          const: true
+          title: Deleted
+          description: Запись удалена
+      type: object
+      required:
+      - deleted
+      title: Deleted
+    EmailBody:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Адрес электронной почты
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      title: EmailBody
+    Empty:
+      properties: {}
+      additionalProperties: false
+      type: object
+      title: Empty
+    Episode:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор выпуска
+        podcastId:
+          type: string
+          format: uuid
+          title: Podcastid
+          description: Идентификатор подкаста
+        number:
+          type: integer
+          title: Number
+          description: Номер в пределах подкаста
+        title:
+          type: string
+          title: Title
+          description: Название выпуска
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Описание выпуска
+        durationSeconds:
+          type: integer
+          title: Durationseconds
+          description: Длительность в секундах
+        audioUrl:
+          type: string
+          title: Audiourl
+          description: HTTP(S)-ссылка на аудиофайл
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          title: Status
+          description: Статус выпуска
+        publishedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Publishedat
+          description: Дата публикации в UTC, null у черновика
+      type: object
+      required:
+      - id
+      - podcastId
+      - number
+      - title
+      - description
+      - durationSeconds
+      - audioUrl
+      - status
+      - publishedAt
+      title: Episode
+    EpisodeCreate:
+      properties:
+        number:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Number
+          description: Уникальный номер выпуска в пределах подкаста
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: Название выпуска
+        description:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Description
+          description: Описание выпуска
+        durationSeconds:
+          type: integer
+          maximum: 86400.0
+          minimum: 1.0
+          title: Durationseconds
+          description: Длительность в секундах
+        audioUrl:
+          type: string
+          maxLength: 1000
+          title: Audiourl
+          description: HTTP(S)-ссылка на аудиофайл
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          title: Status
+          description: Статус выпуска
+          default: DRAFT
+      additionalProperties: false
+      type: object
+      required:
+      - number
+      - title
+      - durationSeconds
+      - audioUrl
+      title: EpisodeCreate
+    EpisodePatch:
+      properties:
+        number:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Number
+          description: Уникальный номер выпуска
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: Название выпуска
+        description:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Description
+          description: Описание, null очищает значение
+        durationSeconds:
+          type: integer
+          maximum: 86400.0
+          minimum: 1.0
+          title: Durationseconds
+          description: Длительность в секундах
+        audioUrl:
+          type: string
+          maxLength: 1000
+          title: Audiourl
+          description: HTTP(S)-ссылка на аудиофайл
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          title: Status
+          description: Новый статус выпуска
+      additionalProperties: false
+      type: object
+      title: EpisodePatch
+    Error:
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorData'
+      type: object
+      required:
+      - error
+      title: Error
+    ErrorData:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: Машинный код ошибки
+        message:
+          type: string
+          title: Message
+          description: Сообщение об ошибке
+        details:
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+          type: array
+          title: Details
+          description: Подробности проверки полей
+      type: object
+      required:
+      - code
+      - message
+      - details
+      title: ErrorData
+    ErrorDetail:
+      properties:
+        field:
+          type: string
+          title: Field
+          description: Путь к полю запроса
+        message:
+          type: string
+          title: Message
+          description: Причина ошибки поля
+      type: object
+      required:
+      - field
+      - message
+      title: ErrorDetail
+    FeedItem:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор выпуска
+        podcastId:
+          type: string
+          format: uuid
+          title: Podcastid
+          description: Идентификатор подкаста
+        number:
+          type: integer
+          title: Number
+          description: Номер в пределах подкаста
+        title:
+          type: string
+          title: Title
+          description: Название выпуска
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Описание выпуска
+        durationSeconds:
+          type: integer
+          title: Durationseconds
+          description: Длительность в секундах
+        audioUrl:
+          type: string
+          title: Audiourl
+          description: HTTP(S)-ссылка на аудиофайл
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          title: Status
+          description: Статус выпуска
+        publishedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Publishedat
+          description: Дата публикации в UTC, null у черновика
+        podcastTitle:
+          type: string
+          title: Podcasttitle
+          description: Название подкаста
+      type: object
+      required:
+      - id
+      - podcastId
+      - number
+      - title
+      - description
+      - durationSeconds
+      - audioUrl
+      - status
+      - publishedAt
+      - podcastTitle
+      title: FeedItem
+    Identity:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор учётной записи
+        email:
+          type: string
+          title: Email
+          description: Адрес электронной почты
+        fullName:
+          type: string
+          title: Fullname
+          description: Полное имя
+        role:
+          type: string
+          enum:
+          - USER
+          - OPERATOR
+          - ADMIN
+          title: Role
+          description: Роль учётной записи
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - role
+      title: Identity
+    LoginBody:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Адрес электронной почты
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: Пароль учётной записи
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      title: LoginBody
+    Logout:
+      properties:
+        loggedOut:
+          type: boolean
+          const: true
+          title: Loggedout
+          description: Сеанс завершён
+      type: object
+      required:
+      - loggedOut
+      title: Logout
+    OperatorPatch:
+      properties:
+        fullName:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Fullname
+          description: Полное имя
+        isBlocked:
+          type: boolean
+          title: Isblocked
+          description: Состояние блокировки
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+          description: Новый пароль оператора
+      additionalProperties: false
+      type: object
+      title: OperatorPatch
+    Podcast:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор подкаста
+        title:
+          type: string
+          title: Title
+          description: Название подкаста
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Описание подкаста
+        host:
+          type: string
+          title: Host
+          description: Имя ведущего
+        category:
+          type: string
+          title: Category
+          description: Название категории
+        status:
+          type: string
+          enum:
+          - ONGOING
+          - FINISHED
+          - HIDDEN
+          title: Status
+          description: Текущий статус подкаста
+        episodesCount:
+          type: integer
+          title: Episodescount
+          description: Количество опубликованных выпусков
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+          description: Дата добавления в UTC
+      type: object
+      required:
+      - id
+      - title
+      - description
+      - host
+      - category
+      - status
+      - episodesCount
+      - createdAt
+      title: Podcast
+    PodcastCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: Название подкаста
+        description:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Description
+          description: Описание подкаста
+        host:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Host
+          description: Имя ведущего
+        category:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Category
+          description: Название категории
+        status:
+          type: string
+          enum:
+          - ONGOING
+          - FINISHED
+          - HIDDEN
+          title: Status
+          description: Статус подкаста
+          default: ONGOING
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - host
+      - category
+      title: PodcastCreate
+    PodcastDetail:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор подкаста
+        title:
+          type: string
+          title: Title
+          description: Название подкаста
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Описание подкаста
+        host:
+          type: string
+          title: Host
+          description: Имя ведущего
+        category:
+          type: string
+          title: Category
+          description: Название категории
+        status:
+          type: string
+          enum:
+          - ONGOING
+          - FINISHED
+          - HIDDEN
+          title: Status
+          description: Текущий статус подкаста
+        episodesCount:
+          type: integer
+          title: Episodescount
+          description: Количество опубликованных выпусков
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+          description: Дата добавления в UTC
+        subscribed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Subscribed
+          description: Наличие подписки, null для гостя
+      type: object
+      required:
+      - id
+      - title
+      - description
+      - host
+      - category
+      - status
+      - episodesCount
+      - createdAt
+      - subscribed
+      title: PodcastDetail
+    PodcastPatch:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: Новое название подкаста
+        description:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Description
+          description: Описание, null очищает значение
+        host:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Host
+          description: Имя ведущего
+        category:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Category
+          description: Название категории
+        status:
+          type: string
+          enum:
+          - ONGOING
+          - FINISHED
+          - HIDDEN
+          title: Status
+          description: Новый статус подкаста
+      additionalProperties: false
+      type: object
+      title: PodcastPatch
+    Profile:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор учётной записи
+        email:
+          type: string
+          title: Email
+          description: Адрес электронной почты
+        fullName:
+          type: string
+          title: Fullname
+          description: Полное имя
+        role:
+          type: string
+          enum:
+          - USER
+          - OPERATOR
+          - ADMIN
+          title: Role
+          description: Роль учётной записи
+        emailConfirmed:
+          type: boolean
+          title: Emailconfirmed
+          description: Признак подтверждения email
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - role
+      - emailConfirmed
+      title: Profile
+    Registered:
+      properties:
+        accountId:
+          type: string
+          format: uuid
+          title: Accountid
+          description: Идентификатор новой учётной записи
+        email:
+          type: string
+          title: Email
+          description: Нормализованный email
+      type: object
+      required:
+      - accountId
+      - email
+      title: Registered
+    ResetPassword:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Адрес электронной почты
+        newPassword:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Newpassword
+          description: Новый пароль из 8–128 символов с буквой и цифрой
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - newPassword
+      title: ResetPassword
+    Result_Account_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Account'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Account]
+    Result_Changed_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Changed'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Changed]
+    Result_Confirmed_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Confirmed'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Confirmed]
+    Result_Deleted_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Deleted'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Deleted]
+    Result_Episode_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Episode'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Episode]
+    Result_Identity_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Identity'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Identity]
+    Result_Logout_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Logout'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Logout]
+    Result_Podcast_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Podcast'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Podcast]
+    Result_Profile_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Profile'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Profile]
+    Result_Registered_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Registered'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Registered]
+    Result_Subscribed_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Subscribed'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Subscribed]
+    Result_Union_Account__Empty__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/Account'
+          - $ref: '#/components/schemas/Empty'
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Union[Account, Empty]]
+    Result_Union_Episode__Empty__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/Episode'
+          - $ref: '#/components/schemas/Empty'
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Union[Episode, Empty]]
+    Result_Union_PodcastDetail__Empty__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/PodcastDetail'
+          - $ref: '#/components/schemas/Empty'
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Union[PodcastDetail, Empty]]
+    Result_Unsubscribed_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Unsubscribed'
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[Unsubscribed]
+    Result_list_Account__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/Account'
+          type: array
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[list[Account]]
+    Result_list_Episode__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/Episode'
+          type: array
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[list[Episode]]
+    Result_list_FeedItem__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/FeedItem'
+          type: array
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[list[FeedItem]]
+    Result_list_Podcast__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/Podcast'
+          type: array
+          title: Data
+          description: Результат операции
+      type: object
+      required:
+      - data
+      title: Result[list[Podcast]]
+    Subscribed:
+      properties:
+        podcastId:
+          type: string
+          format: uuid
+          title: Podcastid
+          description: Идентификатор подкаста
+        subscribedAt:
+          type: string
+          format: date-time
+          title: Subscribedat
+          description: Дата оформления подписки в UTC
+      type: object
+      required:
+      - podcastId
+      - subscribedAt
+      title: Subscribed
+    Unsubscribed:
+      properties:
+        unsubscribed:
+          type: boolean
+          const: true
+          title: Unsubscribed
+          description: Подписка удалена
+      type: object
+      required:
+      - unsubscribed
+      title: Unsubscribed
+    UserPatch:
+      properties:
+        fullName:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Fullname
+          description: Полное имя
+        isBlocked:
+          type: boolean
+          title: Isblocked
+          description: Состояние блокировки
+      additionalProperties: false
+      type: object
+      title: UserPatch
